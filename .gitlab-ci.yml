@@ -1,0 +1,29 @@
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+stages:
+  - lint
+  - test
+
+include:
+  - local: apps/backend/.gitlab-ci.yml
+    rules:
+      - changes:
+          - apps/backend/**/*
+          - packages/shared/**/*
+  - local: apps/frontend/.gitlab-ci.yml
+    rules:
+      - changes:
+          - apps/frontend/**/*
+          - packages/shared/**/*
+
+config-check:
+  stage: lint
+  script:
+    - echo "Repository structure check"
+  rules:
+    - changes:
+        - infra/**/*
+        - docs/**/*

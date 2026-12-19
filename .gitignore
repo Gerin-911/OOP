@@ -1,0 +1,21 @@
+# Secrets & Environment
+.env
+.env.dev
+.env.staging
+.env.local
+*.pem
+*.key
+
+# Dependencies & Build outputs
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+build/
+.next/
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,31 @@
+services:
+  postgres:
+    mem_limit: 512m
+    memswap_limit: 512m
+    shm_size: 128m
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=256MB
+      - -c
+      - max_connections=50
+      - -c
+      - work_mem=2MB
+
+  redis:
+    mem_limit: 192m
+    memswap_limit: 192m
+
+  backend:
+    mem_limit: 512m
+    memswap_limit: 512m
+    ports:
+      - "8000:8000"
+
+  frontend:
+    mem_limit: 256m
+    memswap_limit: 256m
+    ports:
+      - "3000:3000"
