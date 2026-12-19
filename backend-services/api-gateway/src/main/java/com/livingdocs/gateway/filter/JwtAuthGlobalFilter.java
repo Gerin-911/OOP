@@ -88,6 +88,11 @@ public class JwtAuthGlobalFilter implements GlobalFilter, Ordered {
             return unauthorized(exchange, "Invalid or expired JWT token");
         }
 
+        String tokenType = extractClaim(claims, "token_type");
+        if (!"access".equals(tokenType)) {
+            return unauthorized(exchange, "Invalid token_type: access token required");
+        }
+
         String userId = extractClaim(claims, "user_id");
         String workspaceId = extractClaim(claims, "workspace_id");
         String role = extractClaim(claims, "role");
