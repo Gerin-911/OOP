@@ -71,21 +71,36 @@ services:
         limits:
           memory: 1.5G
 
-  api-gateway:
-    build: ./backend-services/api-gateway
-    container_name: livingdocs-gateway
+  aapi-gateway:
+    build:
+      context: ./backend-services/api-gateway
+      dockerfile: Dockerfile
+    container_name: livingdocs-api-gateway
     profiles: ["core", "ai", "backend", "all"]
     ports:
       - "8080:8080"
     environment:
-      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:+UseSerialGC"
-      SPRING_PROFILES_ACTIVE: docker
+      JWT_SECRET: ${JWT_SECRET:-dev-livingdocs-jwt-secret-key-min-32-chars-2026}
+      IDENTITY_SERVICE_HOST: ${IDENTITY_SERVICE_HOST:-identity-service}
+      IDENTITY_SERVICE_PORT: ${IDENTITY_SERVICE_PORT:-8081}
+      GIT_INTEGRATION_SERVICE_HOST: ${GIT_INTEGRATION_SERVICE_HOST:-git-integration-service}
+      GIT_INTEGRATION_SERVICE_PORT: ${GIT_INTEGRATION_SERVICE_PORT:-8082}
+      WORKSPACE_SERVICE_HOST: ${WORKSPACE_SERVICE_HOST:-workspace-service}
+      WORKSPACE_SERVICE_PORT: ${WORKSPACE_SERVICE_PORT:-8083}
     depends_on:
       - redis
     deploy:
       resources:
         limits:
           memory: 384M
+          cpus: "0.50"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    restart: unless-stopped
 
 volumes:
   pg_data:

@@ -1,0 +1,69 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          globalcors:
+            add-to-simple-url-handler-mapping: true
+            cors-configurations:
+              "[/**]":
+                allowedOriginPatterns:
+                  - "http://localhost:3000"
+                  - "http://localhost:*"
+                  - "http://127.0.0.1:*"
+                  - "http://192.168.*:*"
+                  - "http://10.*.*.*:*"
+                allowedMethods:
+                  - GET
+                  - POST
+                  - PUT
+                  - PATCH
+                  - DELETE
+                  - OPTIONS
+                allowedHeaders:
+                  - "*"
+                exposedHeaders:
+                  - "Authorization"
+                allowCredentials: true
+                maxAge: 3600
+          routes:
+            - id: identity-service
+              uri: http://${IDENTITY_SERVICE_HOST:identity-service}:${IDENTITY_SERVICE_PORT:8081}
+              predicates:
+                - Path=/api/v1/auth/**
+
+            - id: git-integration-service
+              uri: http://${GIT_INTEGRATION_SERVICE_HOST:git-integration-service}:${GIT_INTEGRATION_SERVICE_PORT:8082}
+              predicates:
+                - Path=/api/v1/webhooks/**
+
+            - id: workspace-service
+              uri: http://${WORKSPACE_SERVICE_HOST:workspace-service}:${WORKSPACE_SERVICE_PORT:8083}
+              predicates:
+                - Path=/api/v1/workspaces/**
+
+jwt:
+  secret: ${JWT_SECRET:dev-livingdocs-jwt-secret-key-min-32-chars-2026}
+
+gateway:
+  security:
+    public-paths:
+      - /api/v1/auth/**
+      - /api/v1/webhooks/**
+      - /actuator/health
+      - /actuator/health/**
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: true
