@@ -1,0 +1,24 @@
+[Infra & DevOps] # TV1: Gateway / Auth & DevOps
+/infra/ @Gerin-911
+/.gitlab-ci.yml @Gerin-911
+/docker-compose.yml @Gerin-911
+
+[Backend - Gateway & Identity] # TV1
+/backend-services/api-gateway/ @Gerin-911
+/backend-services/identity-billing/ @Gerin-911
+
+[Backend - Git, Kafka & Tích hợp ngoài] # TV2
+/backend-services/git-integration/ @hungthanh-py
+/backend-services/notification/ @hungthanh-py
+
+[Backend - Database, OpenAPI & Document Workflow] # TV3
+/backend-services/doc-workflow/ @dgkiett195
+/docs/api/ @dgkiett195
+
+[AI Engine] # TV4 (AST & RAG) + TV5 (LLM Pool, Cache & Drift)
+/ai-engine/ @phamthaibinh777 @nqhuyworkdev-byte
+
+[Frontend Web & Shared Client] # TV6
+/clients/ @Truonggiabao06
+/apps/frontend/ @Truonggiabao06
+/packages/shared/ @Truonggiabao06
