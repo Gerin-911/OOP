@@ -1,0 +1,91 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: livingdocs-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-livingdocs}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cisco}
+      POSTGRES_DB: ${POSTGRES_DB:-livingdocs_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./infra/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  redis:
+    image: redis:7-alpine
+    container_name: livingdocs-redis
+    command: redis-server --maxmemory ${REDIS_MAXMEMORY:-256mb} --maxmemory-policy allkeys-lru
+    ports:
+      - "6379:6379"
+    deploy:
+      resources:
+        limits:
+          memory: 300M
+
+  kafka:
+    image: apache/kafka:3.8.0
+    container_name: livingdocs-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+    deploy:
+      resources:
+        limits:
+          memory: 700M
+
+  ai-engine:
+    build: ./ai-engine
+    container_name: livingdocs-ai-engine
+    profiles: ["core", "ai", "backend", "all"]
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATABASE_URL: postgresql://${POSTGRES_USER:-livingdocs}:${DB_PASSWORD:-cisco}@postgres:5432/${POSTGRES_DB:-livingdocs_db}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434/v1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    deploy:
+      resources:
+        limits:
+          memory: 1.5G
+
+  api-gateway:
+    build: ./backend-services/api-gateway
+    container_name: livingdocs-gateway
+    profiles: ["core", "ai", "backend", "all"]
+    ports:
+      - "8080:8080"
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xms128m -Xmx256m -XX:+UseSerialGC"
+      SPRING_PROFILES_ACTIVE: docker
+    depends_on:
+      - redis
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+volumes:
+  pg_data:
