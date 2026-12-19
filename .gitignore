@@ -1,21 +1,38 @@
-# Secrets & Environment
+# Secrets & Env
 .env
-.env.dev
-.env.staging
-.env.local
+.env.*
+!.env.example
 *.pem
 *.key
 
-# Dependencies & Build outputs
-node_modules/
+# Java / Maven / Gradle
+target/
+.gradle/
+build/
+*.class
+*.jar
+*.war
+*.log
+
+# Python
 __pycache__/
 *.py[cod]
 .venv/
-dist/
-build/
-.next/
+venv/
+.pytest_cache/
+*.egg-info/
 
-# Logs & OS
-*.log
+# Node.js / Next.js / Expo
+node_modules/
+.next/
+.expo/
+dist/
+out/
+*.tsbuildinfo
+
+# OS & IDE
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
