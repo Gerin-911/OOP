@@ -1,0 +1,2819 @@
+openapi: 3.0.3
+info:
+  title: LivingDocs API
+  version: 1.0.0
+  license:
+    name: Proprietary
+  contact:
+    name: Nhóm LivingDocs (TV3 phụ trách hợp đồng API)
+  description: 'Hợp đồng REST API v1 của LivingDocs (LD-107). Mọi đường dẫn có tiền tố /api/v1 và đi qua API Gateway (cổng 8080).
+
+
+    Quy ước chung:
+
+    - Xác thực: header `Authorization: Bearer <JWT>`. Gateway kiểm tra JWT rồi gắn header nội bộ X-User-ID, X-Tenant-ID, X-User-Role cho dịch vụ phía sau; Web và Mobile KHÔNG tự gửi 3 header này.
+
+    - Tên trường camelCase, id là UUID, thời gian ISO 8601 (UTC).
+
+    - Thành công: `{ "success": true, "data": ..., "meta"?: ... }`. Lỗi: `{ "success": false, "error": { "errorCode", "message", "timestamp", "details" } }`.
+
+    - Phân trang: `page` bắt đầu từ 1, `size` mặc định 20, tối đa 100; kết quả có `meta`.
+
+    - Vai trò: DEVELOPER, STAFF, MANAGER, TECH_LEAD, ADMIN.
+
+
+    Phụ trách: Auth và Workspaces (TV1), Repos và Notifications (TV2), Templates, Docs, Versions, Reviews, Drifts (TV3).
+
+
+    Thay đổi so với v0.2.0: đường dẫn theo workspace (/workspaces/{wsId}/...), trạng thái PENDING_MANAGER, bỏ endpoint /publish (Manager duyệt xong hệ thống tự commit), thêm Auth, Workspaces, Repos, Drifts, Notifications; lỗi dùng `errorCode` và `timestamp`.'
+servers:
+# Added by API Auto Mocking Plugin
+- description: SwaggerHub API Auto Mocking
+  url: https://virtserver.swaggerhub.com/uth-311/LivingdocsAPI/1.0.0
+- url: http://localhost:8080/api/v1
+  description: Local (qua Gateway)
+tags:
+- name: Auth
+  description: Đăng nhập, đăng xuất, làm mới token
+- name: Workspaces
+  description: Quản lý workspace và thành viên
+- name: Repos
+  description: Kết nối và quản lý repository Git
+- name: Templates
+  description: Mẫu tài liệu
+- name: Docs
+  description: Tài liệu và vòng đời duyệt
+- name: Versions
+  description: Lịch sử phiên bản, so sánh, kiểm tra Hash Chain
+- name: Reviews
+  description: Hàng đợi duyệt của Staff và Manager
+- name: Drifts
+  description: Cảnh báo lệch giữa tài liệu và code
+- name: Notifications
+  description: Thông báo cho người dùng
+security:
+- bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: registerUser
+      summary: Đăng ký bằng email và mật khẩu
+      description: 'Do TV1 phụ trách.
+
+
+        Vai trò: Công khai.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Đăng nhập bằng email và mật khẩu
+      description: 'Do TV1 phụ trách.
+
+
+        Vai trò: Công khai.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security: []
+  /auth/github/callback:
+    post:
+      tags:
+      - Auth
+      operationId: githubCallback
+      summary: Xác thực GitHub OAuth2, cấp JWT (Web và Mobile)
+      description: 'Do TV1 phụ trách. Web gửi `code` nhận từ GitHub, Mobile dùng expo-auth-session.
+
+
+        Vai trò: Tất cả.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GithubCallbackRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security: []
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refreshToken
+      summary: Đổi refresh token lấy access token mới
+      description: Do TV1 phụ trách.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/AuthTokens'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      security: []
+  /users/me:
+    get:
+      tags:
+      - Auth
+      operationId: getMe
+      summary: Hồ sơ người dùng hiện tại
+      description: 'Do TV1 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    put:
+      tags:
+      - Auth
+      operationId: updateMe
+      summary: Sửa hồ sơ và tùy chọn thông báo
+      description: 'Do TV1 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /users/me/push-token:
+    post:
+      tags:
+      - Auth
+      operationId: savePushToken
+      summary: Lưu Expo Push Token nhận thông báo đẩy
+      description: 'Do TV1 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushTokenRequest'
+      responses:
+        '204':
+          description: Thành công, không có nội dung trả về
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /workspaces:
+    get:
+      tags:
+      - Workspaces
+      operationId: listWorkspaces
+      summary: Danh sách workspace của tôi
+      description: 'Vai trò: Tất cả.'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags:
+      - Workspaces
+      operationId: createWorkspace
+      summary: Tạo workspace mới và sinh schema tenant_{id}
+      description: 'Do TV1 phụ trách. Identity-service chạy Flyway tạo schema cô lập.
+
+
+        Vai trò: Tất cả.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWorkspaceRequest'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Workspace'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}:
+    get:
+      tags:
+      - Workspaces
+      operationId: getWorkspace
+      summary: Chi tiết workspace
+      description: 'Vai trò: Thành viên workspace.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Workspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/members:
+    get:
+      tags:
+      - Workspaces
+      operationId: listWorkspaceMembers
+      summary: Danh sách thành viên và vai trò
+      description: 'Vai trò: Thành viên workspace.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkspaceMember'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/repos:
+    get:
+      tags:
+      - Repos
+      operationId: listRepos
+      summary: Danh sách repository đã kết nối
+      description: 'Do TV2 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Repository'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /workspaces/{wsId}/repos/connect:
+    post:
+      tags:
+      - Repos
+      operationId: connectRepo
+      summary: Gắn repo từ GitHub App và kích hoạt đồng bộ
+      description: 'Do TV2 phụ trách.
+
+
+        Vai trò: DEVELOPER, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectRepoRequest'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Repository'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/repos/{repoId}:
+    delete:
+      tags:
+      - Repos
+      operationId: disconnectRepo
+      summary: Ngắt kết nối repository
+      description: 'Do TV2 phụ trách.
+
+
+        Vai trò: DEVELOPER, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/RepoId'
+      responses:
+        '204':
+          description: Thành công, không có nội dung trả về
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/repos/{repoId}/sync:
+    post:
+      tags:
+      - Repos
+      operationId: syncRepo
+      summary: Chạy lại đồng bộ repository
+      description: 'Do TV2 phụ trách. Trả về 202 vì việc chạy ngầm qua Kafka.
+
+
+        Vai trò: DEVELOPER, TECH_LEAD, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/RepoId'
+      responses:
+        '202':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/JobAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/templates:
+    get:
+      tags:
+      - Templates
+      operationId: listTemplates
+      summary: Danh sách template tài liệu
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: docType
+        in: query
+        schema:
+          $ref: '#/components/schemas/TemplateDocType'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Template'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Templates
+      operationId: createTemplate
+      summary: Tạo template
+      description: 'Vai trò: TECH_LEAD, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRequest'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/templates/{templateId}:
+    get:
+      tags:
+      - Templates
+      operationId: getTemplate
+      summary: Chi tiết template
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/TemplateId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Template'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Templates
+      operationId: updateTemplate
+      summary: Sửa template (tăng version)
+      description: 'Vai trò: TECH_LEAD, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/TemplateId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TemplateRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Template'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+    delete:
+      tags:
+      - Templates
+      operationId: deleteTemplate
+      summary: Xóa template
+      description: 'Không xóa được template đang được tài liệu sử dụng (409).
+
+
+        Vai trò: TECH_LEAD, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/TemplateId'
+      responses:
+        '204':
+          description: Thành công, không có nội dung trả về
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/docs:
+    get:
+      tags:
+      - Docs
+      operationId: listDocs
+      summary: Danh sách tài liệu (lọc, phân trang)
+      description: 'Staff dùng `status=IN_REVIEW`, Manager dùng `status=PENDING_MANAGER` để lấy hàng đợi. Danh sách không trả nội dung; xem chi tiết bằng `GET /docs/{docId}`.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: repositoryId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: templateId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/DocumentStatus'
+      - name: ownerId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: keyword
+        in: query
+        schema:
+          type: string
+      - name: submittedFrom
+        in: query
+        schema:
+          type: string
+          format: date-time
+        description: Nộp từ thời điểm (ISO 8601)
+      - name: submittedTo
+        in: query
+        schema:
+          type: string
+          format: date-time
+        description: Nộp đến thời điểm (ISO 8601)
+      - name: driftStatus
+        in: query
+        schema:
+          $ref: '#/components/schemas/DriftStatus'
+        description: Chỉ lấy tài liệu có cảnh báo drift ở trạng thái này
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Docs
+      operationId: createDoc
+      summary: Tạo bản nháp tài liệu (DRAFT)
+      description: 'Vai trò: DEVELOPER, TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDocumentRequest'
+      responses:
+        '201':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DocumentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/docs/generate:
+    post:
+      tags:
+      - Docs
+      operationId: generateDocs
+      summary: Yêu cầu AI đọc code và sinh tài liệu theo template
+      description: 'Chạy bất đồng bộ qua Kafka (topic `ai.docgen.requests`). Trả về 202 kèm `jobId`; bản nháp xuất hiện trong danh sách tài liệu khi AI xong.
+
+
+        Vai trò: DEVELOPER, TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateDocRequest'
+      responses:
+        '202':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/JobAccepted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/docs/{docId}:
+    get:
+      tags:
+      - Docs
+      operationId: getDoc
+      summary: Chi tiết tài liệu (nội dung hiện tại và bằng chứng căn cứ)
+      description: '`groundingEvidence.codeDiff` chỉ có ở API này, không có trong danh sách.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DocumentDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags:
+      - Docs
+      operationId: updateDoc
+      summary: Sửa nội dung (tạo phiên bản mới)
+      description: 'Chỉ khi `DRAFT`. Staff được sửa lỗi nhỏ khi `IN_REVIEW`. Tài liệu `REJECTED` phải gọi `/revise` trước. Không đổi trạng thái.
+
+
+        Vai trò: DEVELOPER (chủ sở hữu), TECH_LEAD; STAFF khi IN_REVIEW.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDocumentRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DocumentDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    delete:
+      tags:
+      - Docs
+      operationId: deleteDoc
+      summary: Xóa bản nháp
+      description: 'Chỉ khi `DRAFT`. 403 nếu không phải chủ sở hữu, 409 nếu không phải DRAFT.
+
+
+        Vai trò: DEVELOPER (chủ sở hữu), TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '204':
+          description: Thành công, không có nội dung trả về
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/docs/{docId}/submit:
+    post:
+      tags:
+      - Docs
+      operationId: submitDoc
+      summary: Nộp vào hàng đợi Staff (DRAFT → IN_REVIEW)
+      description: 'Vai trò: DEVELOPER (chủ sở hữu).'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/docs/{docId}/revise:
+    post:
+      tags:
+      - Docs
+      operationId: reviseDoc
+      summary: Mở lại để sửa (REJECTED → DRAFT)
+      description: 'Sau đó sửa bằng `PUT` và nộp lại bằng `/submit`.
+
+
+        Vai trò: DEVELOPER (chủ sở hữu).'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Document'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/docs/{docId}/rollback:
+    post:
+      tags:
+      - Docs
+      operationId: rollbackDoc
+      summary: Khôi phục về một phiên bản cũ
+      description: 'Không xóa lịch sử: tạo phiên bản mới có nội dung cũ, nối tiếp Hash Chain, và đưa tài liệu về `DRAFT` để duyệt lại.
+
+
+        Vai trò: DEVELOPER (bản nháp), MANAGER, TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RollbackRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DocumentDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/search:
+    get:
+      tags:
+      - Docs
+      operationId: searchDocs
+      summary: Tìm kiếm toàn văn tài liệu (dưới 1 giây)
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: q
+        in: query
+        schema:
+          type: string
+          minLength: 1
+      - name: repositoryId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Document'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /workspaces/{wsId}/docs/{docId}/versions:
+    get:
+      tags:
+      - Versions
+      operationId: listVersions
+      summary: Dòng thời gian phiên bản (change log)
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      - name: role
+        in: query
+        schema:
+          $ref: '#/components/schemas/ActorRole'
+        description: Lọc theo vai trò tạo thay đổi
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DocumentVersion'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/docs/{docId}/versions/diff:
+    get:
+      tags:
+      - Versions
+      operationId: diffVersions
+      summary: So sánh hai phiên bản
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      - name: from
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      - name: to
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/VersionDiff'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/docs/{docId}/versions/verify-chain:
+    get:
+      tags:
+      - Versions
+      operationId: verifyChain
+      summary: Xác minh tính toàn vẹn Hash Chain
+      description: 'Tính lại SHA-256 từng phiên bản; nếu gãy, trả về phiên bản đầu tiên bị sửa.
+
+
+        Vai trò: MANAGER, TECH_LEAD, ADMIN.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/ChainVerification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/docs/{docId}/versions/{verId}:
+    get:
+      tags:
+      - Versions
+      operationId: getVersion
+      summary: Chi tiết một phiên bản
+      description: 'Dùng cho màn hình Diff trên Mobile và Web.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      - $ref: '#/components/parameters/VerId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DocumentVersionDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/reviews/queue:
+    get:
+      tags:
+      - Reviews
+      operationId: reviewQueue
+      summary: Hàng đợi duyệt
+      description: 'Staff nhận tài liệu `IN_REVIEW`, Manager nhận tài liệu `PENDING_MANAGER` (tự nhận theo vai trò của người gọi).
+
+
+        Vai trò: STAFF, MANAGER.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: repositoryId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: templateId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - name: severity
+        in: query
+        schema:
+          $ref: '#/components/schemas/DriftSeverity'
+      - name: submittedFrom
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: submittedTo
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReviewQueueItem'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /workspaces/{wsId}/reviews/{verId}/staff-decision:
+    post:
+      tags:
+      - Reviews
+      operationId: staffDecision
+      summary: Staff duyệt cấp 1
+      description: '`APPROVED`: IN_REVIEW → PENDING_MANAGER. `REJECTED` hoặc `CHANGES_REQUESTED`: IN_REVIEW → REJECTED, bắt buộc có `summaryNote`.
+
+
+        Vai trò: STAFF.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/VerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecisionRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/approvals/{verId}/manager-decision:
+    post:
+      tags:
+      - Reviews
+      operationId: managerDecision
+      summary: Manager duyệt cuối
+      description: '`APPROVED`: PENDING_MANAGER → APPROVED, sau đó hệ thống tự commit vào GitHub (TV2) và chuyển thành PUBLISHED khi commit thành công. `REJECTED`: → REJECTED, bắt buộc có `summaryNote`.
+
+
+        Vai trò: MANAGER (hoặc người được ủy quyền).'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/VerId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecisionRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Document'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+  /workspaces/{wsId}/docs/{docId}/reviews:
+    get:
+      tags:
+      - Reviews
+      operationId: listDocReviews
+      summary: Lịch sử duyệt của tài liệu (audit trail)
+      description: 'Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DocId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReviewRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/drifts:
+    get:
+      tags:
+      - Drifts
+      operationId: listDrifts
+      summary: Danh sách cảnh báo drift
+      description: 'Vai trò: DEVELOPER, STAFF, TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: severity
+        in: query
+        schema:
+          $ref: '#/components/schemas/DriftSeverity'
+      - name: driftType
+        in: query
+        schema:
+          $ref: '#/components/schemas/DriftType'
+      - name: status
+        in: query
+        schema:
+          $ref: '#/components/schemas/DriftStatus'
+      - name: repositoryId
+        in: query
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/DriftAlert'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /workspaces/{wsId}/drifts/{driftId}:
+    get:
+      tags:
+      - Drifts
+      operationId: getDrift
+      summary: Chi tiết cảnh báo drift (kèm bằng chứng và đề xuất sửa)
+      description: 'Vai trò: DEVELOPER, STAFF, TECH_LEAD.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DriftId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DriftAlert'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /workspaces/{wsId}/drifts/{driftId}/action:
+    post:
+      tags:
+      - Drifts
+      operationId: driftAction
+      summary: Chấp nhận, chỉnh sửa hoặc bỏ qua đề xuất
+      description: 'ACCEPT và EDIT tạo bản nháp mới đưa vào quy trình duyệt. DISMISS đổi trạng thái thành DISMISSED.
+
+
+        Vai trò: DEVELOPER, STAFF.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/DriftId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DriftActionRequest'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/DriftAlert'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /workspaces/{wsId}/notifications:
+    get:
+      tags:
+      - Notifications
+      operationId: listNotifications
+      summary: Lịch sử thông báo
+      description: 'Do TV2 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - name: unreadOnly
+        in: query
+        schema:
+          type: boolean
+          default: false
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/Size'
+      - $ref: '#/components/parameters/Sort'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                - meta
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/PageMeta'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /workspaces/{wsId}/notifications/{notifId}/read:
+    patch:
+      tags:
+      - Notifications
+      operationId: markNotificationRead
+      summary: Đánh dấu đã đọc
+      description: 'Do TV2 phụ trách.
+
+
+        Vai trò: Tất cả.'
+      parameters:
+      - $ref: '#/components/parameters/WsId'
+      - $ref: '#/components/parameters/NotifId'
+      responses:
+        '200':
+          description: Thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - success
+                - data
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    WsId:
+      name: wsId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: ID workspace
+    DocId:
+      name: docId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    VerId:
+      name: verId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: ID phiên bản tài liệu (document_versions.id)
+    TemplateId:
+      name: templateId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RepoId:
+      name: repoId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DriftId:
+      name: driftId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    NotifId:
+      name: notifId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        default: 1
+        minimum: 1
+      description: Bắt đầu từ 1 (backend đổi thành page-1 khi dùng Spring Pageable)
+    Size:
+      name: size
+      in: query
+      schema:
+        type: integer
+        default: 20
+        minimum: 1
+        maximum: 100
+    Sort:
+      name: sort
+      in: query
+      schema:
+        type: string
+        default: updatedAt,desc
+      description: Dạng field,asc|desc
+  responses:
+    BadRequest:
+      description: Dữ liệu gửi lên sai định dạng
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: VALIDATION_ERROR
+              message: Dữ liệu không hợp lệ
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+    Unauthorized:
+      description: Chưa đăng nhập hoặc token hết hạn
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: UNAUTHORIZED
+              message: Token không hợp lệ hoặc đã hết hạn
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+    Forbidden:
+      description: Không đủ quyền (sai vai trò hoặc không phải chủ sở hữu)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: FORBIDDEN
+              message: Vai trò của bạn không được thực hiện thao tác này
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+    NotFound:
+      description: Không tìm thấy
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: DOC_NOT_FOUND
+              message: Không tìm thấy tài nguyên
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+    Conflict:
+      description: Sai trạng thái, chuyển trạng thái không hợp lệ
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: INVALID_STATUS_TRANSITION
+              message: Không thể chuyển từ DRAFT sang APPROVED
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+    Unprocessable:
+      description: Đúng cú pháp nhưng sai nghiệp vụ (ví dụ thiếu ghi chú khi từ chối)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            success: false
+            error:
+              errorCode: NOTE_REQUIRED
+              message: Bắt buộc nhập lý do khi từ chối
+              timestamp: '2026-12-20T11:00:00Z'
+              details: []
+  schemas:
+    Role:
+      type: string
+      enum:
+      - DEVELOPER
+      - STAFF
+      - MANAGER
+      - TECH_LEAD
+      - ADMIN
+    ActorRole:
+      type: string
+      enum:
+      - AI
+      - DEVELOPER
+      - STAFF
+      - MANAGER
+      - TECH_LEAD
+      description: Vai trò tạo ra một thay đổi. AI là hệ thống tự động.
+    DocumentStatus:
+      type: string
+      enum:
+      - DRAFT
+      - IN_REVIEW
+      - PENDING_MANAGER
+      - APPROVED
+      - REJECTED
+      - PUBLISHED
+      description: DRAFT → IN_REVIEW (Developer nộp) → PENDING_MANAGER (Staff duyệt) → APPROVED (Manager duyệt) → PUBLISHED (đã commit lên GitHub). Bị từ chối → REJECTED, mở lại bằng /revise về DRAFT. Rollback đưa về DRAFT.
+    DriftType:
+      type: string
+      enum:
+      - REFERENTIAL
+      - SIGNATURE
+      - SEMANTIC
+    DriftSeverity:
+      type: string
+      enum:
+      - LOW
+      - MEDIUM
+      - HIGH
+      - CRITICAL
+    DriftStatus:
+      type: string
+      enum:
+      - OPEN
+      - ACCEPTED
+      - DISMISSED
+      - RESOLVED
+    ReviewDecision:
+      type: string
+      enum:
+      - APPROVED
+      - REJECTED
+      - CHANGES_REQUESTED
+    TemplateDocType:
+      type: string
+      enum:
+      - API_REF
+      - README
+      - MODULE_GUIDE
+      - ONBOARDING
+      - ADR
+    TriggerType:
+      type: string
+      enum:
+      - PULL_REQUEST
+      - COMMIT
+      - MANUAL
+      - REVIEW_ACTION
+      - ROLLBACK
+      - AI_GENERATION
+    DriftAction:
+      type: string
+      enum:
+      - ACCEPT
+      - EDIT
+      - DISMISS
+    PageMeta:
+      type: object
+      required:
+      - page
+      - size
+      - total
+      - totalPages
+      properties:
+        page:
+          type: integer
+          example: 1
+          description: Bắt đầu từ 1
+        size:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 135
+        totalPages:
+          type: integer
+          example: 7
+    ErrorResponse:
+      type: object
+      required:
+      - success
+      - error
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          required:
+          - errorCode
+          - message
+          - timestamp
+          properties:
+            errorCode:
+              type: string
+              example: INVALID_STATUS_TRANSITION
+            message:
+              type: string
+              example: Không thể nộp tài liệu đang IN_REVIEW
+            timestamp:
+              type: string
+              format: date-time
+            details:
+              type: array
+              items:
+                type: object
+                properties:
+                  field:
+                    type: string
+                    example: title
+                  message:
+                    type: string
+                    example: Không được để trống
+    JobAccepted:
+      type: object
+      required:
+      - jobId
+      properties:
+        jobId:
+          type: string
+          format: uuid
+        message:
+          type: string
+          example: Đã nhận yêu cầu, đang xử lý nền
+    RegisterRequest:
+      type: object
+      required:
+      - email
+      - password
+      - fullName
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        fullName:
+          type: string
+    LoginRequest:
+      type: object
+      required:
+      - email
+      - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+    GithubCallbackRequest:
+      type: object
+      required:
+      - code
+      properties:
+        code:
+          type: string
+        redirectUri:
+          type: string
+    RefreshRequest:
+      type: object
+      required:
+      - refreshToken
+      properties:
+        refreshToken:
+          type: string
+    PushTokenRequest:
+      type: object
+      required:
+      - expoPushToken
+      properties:
+        expoPushToken:
+          type: string
+          example: ExponentPushToken[xxxxxxxx]
+    UserProfile:
+      type: object
+      required:
+      - id
+      - email
+      - fullName
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        fullName:
+          type: string
+          example: Nguyễn Văn A
+        avatarUrl:
+          type: string
+          nullable: true
+        notificationPrefs:
+          type: object
+          properties:
+            email:
+              type: boolean
+            zalo:
+              type: boolean
+            slack:
+              type: boolean
+    UpdateProfileRequest:
+      type: object
+      properties:
+        fullName:
+          type: string
+        avatarUrl:
+          type: string
+        notificationPrefs:
+          type: object
+          properties:
+            email:
+              type: boolean
+            zalo:
+              type: boolean
+            slack:
+              type: boolean
+    AuthTokens:
+      type: object
+      required:
+      - accessToken
+      - refreshToken
+      - expiresIn
+      - user
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+          example: 3600
+          description: Giây
+        user:
+          $ref: '#/components/schemas/UserProfile'
+    CreateWorkspaceRequest:
+      type: object
+      required:
+      - name
+      - slug
+      properties:
+        name:
+          type: string
+        slug:
+          type: string
+          pattern: ^[a-z0-9-]{3,100}$
+    Workspace:
+      type: object
+      required:
+      - id
+      - name
+      - slug
+      - planTier
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: Demo Workspace
+        slug:
+          type: string
+          example: demo
+        planTier:
+          type: string
+          enum:
+          - FREE
+          - PRO
+          - ENTERPRISE
+        role:
+          $ref: '#/components/schemas/Role'
+        monthlyTokenQuota:
+          type: integer
+          format: int64
+        tokensUsed:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+    WorkspaceMember:
+      type: object
+      required:
+      - userId
+      - fullName
+      - role
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+        delegatedToUserId:
+          type: string
+          format: uuid
+          nullable: true
+        joinedAt:
+          type: string
+          format: date-time
+    ConnectRepoRequest:
+      type: object
+      required:
+      - externalRepoId
+      - installationId
+      properties:
+        externalRepoId:
+          type: string
+        installationId:
+          type: string
+    Repository:
+      type: object
+      required:
+      - id
+      - fullName
+      - provider
+      - defaultBranch
+      - connectionStatus
+      properties:
+        id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+          example: GITHUB
+        fullName:
+          type: string
+          example: livingdocs-demo/payment-service
+        defaultBranch:
+          type: string
+          example: main
+        connectionStatus:
+          type: string
+          example: CONNECTED
+        autoUpdateEnabled:
+          type: boolean
+        mergePolicy:
+          type: string
+          enum:
+          - NONE
+          - WARN
+          - BLOCK
+        lastSyncedAt:
+          type: string
+          format: date-time
+          nullable: true
+    TemplateSection:
+      type: object
+      required:
+      - heading
+      properties:
+        heading:
+          type: string
+          example: Parameters
+        placeholder:
+          type: string
+          nullable: true
+          example: '{{entity.parameters}}'
+    TemplateRequest:
+      type: object
+      required:
+      - name
+      - docType
+      - sections
+      properties:
+        name:
+          type: string
+          maxLength: 150
+        docType:
+          $ref: '#/components/schemas/TemplateDocType'
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSection'
+        aiFormattingRules:
+          type: string
+          nullable: true
+        requireManagerApproval:
+          type: boolean
+          default: true
+        autoApplyEnabled:
+          type: boolean
+          default: false
+        isDefault:
+          type: boolean
+          default: false
+    Template:
+      type: object
+      required:
+      - id
+      - name
+      - docType
+      - sections
+      - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          example: API Reference mặc định
+        docType:
+          $ref: '#/components/schemas/TemplateDocType'
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/TemplateSection'
+        aiFormattingRules:
+          type: string
+          nullable: true
+        requireManagerApproval:
+          type: boolean
+        autoApplyEnabled:
+          type: boolean
+        isDefault:
+          type: boolean
+        version:
+          type: integer
+          example: 1
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    GroundingEvidence:
+      type: object
+      required:
+      - filePath
+      - commitSha
+      properties:
+        filePath:
+          type: string
+          example: src/main/java/com/demo/UserService.java
+        codeEntity:
+          type: string
+          example: UserService.createUser
+        commitSha:
+          type: string
+          example: 9fceb02
+        prNumber:
+          type: integer
+          nullable: true
+          example: 42
+        pullRequestUrl:
+          type: string
+          format: uri
+          nullable: true
+        commitUrl:
+          type: string
+          format: uri
+          nullable: true
+        ticket:
+          type: string
+          nullable: true
+          example: LIV-5
+        codeDiff:
+          type: string
+          nullable: true
+          description: Unified diff của thay đổi code. Chỉ trả ở API chi tiết, không trả ở danh sách.
+    Document:
+      type: object
+      required:
+      - id
+      - repositoryId
+      - templateId
+      - title
+      - filePath
+      - status
+      - currentVersion
+      - ownerId
+      - ownerName
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        repositoryId:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+          format: uuid
+          nullable: true
+        title:
+          type: string
+          example: UserService API Reference
+        filePath:
+          type: string
+          example: docs/api/user-service.md
+        docFormat:
+          type: string
+          example: MARKDOWN
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        currentVersion:
+          type: integer
+          example: 2
+        publishedVersion:
+          type: integer
+          nullable: true
+        ownerId:
+          type: string
+          format: uuid
+        ownerName:
+          type: string
+          example: Dev Demo
+        autoUpdateEnabled:
+          type: boolean
+        submittedAt:
+          type: string
+          format: date-time
+          nullable: true
+        openDriftCount:
+          type: integer
+          example: 1
+          description: Số cảnh báo drift đang OPEN gắn với tài liệu
+        updatedAt:
+          type: string
+          format: date-time
+    DocumentDetail:
+      allOf:
+      - $ref: '#/components/schemas/Document'
+      - type: object
+        required:
+        - content
+        properties:
+          content:
+            type: string
+            description: Nội dung Markdown của phiên bản hiện tại
+          latestVersionId:
+            type: string
+            format: uuid
+          confidenceScore:
+            type: number
+            minimum: 0
+            maximum: 1
+            nullable: true
+          groundingEvidence:
+            $ref: '#/components/schemas/GroundingEvidence'
+    CreateDocumentRequest:
+      type: object
+      required:
+      - repositoryId
+      - templateId
+      - title
+      - filePath
+      properties:
+        repositoryId:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 255
+        filePath:
+          type: string
+          example: docs/api/user-service.md
+        content:
+          type: string
+    UpdateDocumentRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 255
+        content:
+          type: string
+        note:
+          type: string
+          description: Ghi chú cho change log
+    GenerateDocRequest:
+      type: object
+      required:
+      - repositoryId
+      - templateId
+      - scope
+      - path
+      properties:
+        repositoryId:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+          format: uuid
+        scope:
+          type: string
+          enum:
+          - FILE
+          - MODULE
+          - REPOSITORY
+        path:
+          type: string
+          description: Đường dẫn file hoặc module; dùng "/" cho toàn repository
+          example: src/main/java/com/demo/UserService.java
+    RollbackRequest:
+      type: object
+      required:
+      - targetVersion
+      properties:
+        targetVersion:
+          type: integer
+          minimum: 1
+          example: 1
+        reason:
+          type: string
+    DocumentVersion:
+      type: object
+      required:
+      - id
+      - versionNumber
+      - actorRole
+      - triggerType
+      - currentHash
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        versionNumber:
+          type: integer
+          example: 2
+        actorRole:
+          $ref: '#/components/schemas/ActorRole'
+        actorUserId:
+          type: string
+          format: uuid
+          nullable: true
+        actorName:
+          type: string
+          nullable: true
+          description: Tên hiển thị; "AI" nếu do AI
+        triggerType:
+          $ref: '#/components/schemas/TriggerType'
+        triggerRef:
+          type: string
+          nullable: true
+          example: PR#42
+        confidenceScore:
+          type: number
+          nullable: true
+        currentHash:
+          type: string
+          example: 3f7a...c91
+        createdAt:
+          type: string
+          format: date-time
+    DocumentVersionDetail:
+      allOf:
+      - $ref: '#/components/schemas/DocumentVersion'
+      - type: object
+        required:
+        - content
+        properties:
+          content:
+            type: string
+          diffFromPrevious:
+            type: string
+            nullable: true
+          prevHash:
+            type: string
+          groundingEvidence:
+            $ref: '#/components/schemas/GroundingEvidence'
+    VersionDiff:
+      type: object
+      required:
+      - from
+      - to
+      - hunks
+      properties:
+        from:
+          type: integer
+        to:
+          type: integer
+        hunks:
+          type: array
+          items:
+            type: object
+            required:
+            - type
+            - text
+            properties:
+              type:
+                type: string
+                enum:
+                - ADDED
+                - REMOVED
+                - UNCHANGED
+              lineFrom:
+                type: integer
+                nullable: true
+              lineTo:
+                type: integer
+                nullable: true
+              text:
+                type: string
+    ChainVerification:
+      type: object
+      required:
+      - valid
+      - checkedVersions
+      properties:
+        valid:
+          type: boolean
+        checkedVersions:
+          type: integer
+          example: 5
+        brokenAtVersion:
+          type: integer
+          nullable: true
+    InlineComment:
+      type: object
+      required:
+      - section
+      - comment
+      properties:
+        section:
+          type: string
+          example: Parameters
+        comment:
+          type: string
+    ReviewDecisionRequest:
+      type: object
+      required:
+      - decision
+      properties:
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        summaryNote:
+          type: string
+          description: Bắt buộc khi decision là REJECTED hoặc CHANGES_REQUESTED
+        inlineComments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InlineComment'
+    ReviewRecord:
+      type: object
+      required:
+      - id
+      - versionNumber
+      - reviewerId
+      - reviewerName
+      - reviewerRole
+      - decision
+      - reviewedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        documentVersionId:
+          type: string
+          format: uuid
+        versionNumber:
+          type: integer
+        reviewerId:
+          type: string
+          format: uuid
+        reviewerName:
+          type: string
+        reviewerRole:
+          type: string
+          enum:
+          - STAFF
+          - MANAGER
+        decision:
+          $ref: '#/components/schemas/ReviewDecision'
+        summaryNote:
+          type: string
+          nullable: true
+        inlineComments:
+          type: array
+          items:
+            $ref: '#/components/schemas/InlineComment'
+        reviewedAt:
+          type: string
+          format: date-time
+    ReviewQueueItem:
+      type: object
+      required:
+      - documentId
+      - versionId
+      - title
+      - status
+      - submittedAt
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        versionId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        repositoryName:
+          type: string
+        status:
+          $ref: '#/components/schemas/DocumentStatus'
+        ownerName:
+          type: string
+        driftSeverity:
+          type: string
+          nullable: true
+          enum:
+          - LOW
+          - MEDIUM
+          - HIGH
+          - CRITICAL
+        confidenceScore:
+          type: number
+          nullable: true
+        submittedAt:
+          type: string
+          format: date-time
+    DriftAlert:
+      type: object
+      required:
+      - id
+      - repositoryId
+      - driftType
+      - severity
+      - confidenceScore
+      - explanation
+      - status
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        repositoryId:
+          type: string
+          format: uuid
+        documentId:
+          type: string
+          format: uuid
+          nullable: true
+        documentTitle:
+          type: string
+          nullable: true
+        prNumber:
+          type: integer
+          nullable: true
+        commitSha:
+          type: string
+        driftType:
+          $ref: '#/components/schemas/DriftType'
+        severity:
+          $ref: '#/components/schemas/DriftSeverity'
+        confidenceScore:
+          type: number
+          minimum: 0
+          maximum: 1
+        explanation:
+          type: string
+        groundingEvidence:
+          $ref: '#/components/schemas/GroundingEvidence'
+        suggestedPatch:
+          type: string
+          nullable: true
+        status:
+          $ref: '#/components/schemas/DriftStatus'
+        createdAt:
+          type: string
+          format: date-time
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+    DriftActionRequest:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          $ref: '#/components/schemas/DriftAction'
+        editedPatch:
+          type: string
+          description: Dùng khi action là EDIT
+        note:
+          type: string
+    Notification:
+      type: object
+      required:
+      - id
+      - type
+      - title
+      - isRead
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+          - CRITICAL_DRIFT
+          - REVIEW_REQUESTED
+          - DOCUMENT_PUBLISHED
+          - DOCUMENT_REJECTED
+        title:
+          type: string
+        body:
+          type: string
+          nullable: true
+        deepLink:
+          type: string
+          nullable: true
+          example: livingdocs://docs/abc/versions/def
+        isRead:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
