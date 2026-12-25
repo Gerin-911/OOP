@@ -1,0 +1,18 @@
+[project]
+name = "livingdocs-ai-engine"
+version = "0.1.0"
+description = "LivingDocs AI Engine: FastAPI internal API + Kafka async worker + multi-tenant PostgreSQL (pgvector)"
+requires-python = ">=3.11"
+readme = "README.md"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
