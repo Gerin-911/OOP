@@ -1,0 +1,17 @@
+{
+  "name": "livingdocs-clients",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.15.1",
+  "scripts": {
+    "gen:api": "openapi-typescript ../uth-311-LivingdocsAPI-1.0.0-unresolved.yaml -o packages/shared/src/types/generated.ts",
+    "typecheck": "pnpm --filter @livingdocs/shared typecheck && pnpm --filter web-app typecheck",
+    "dev:web": "pnpm --filter web-app dev",
+    "build:web": "pnpm --filter web-app build",
+    "lint:web": "pnpm --filter web-app lint"
+  },
+  "devDependencies": {
+    "openapi-typescript": "^7.6.1",
+    "typescript": "^5"
+  }
+}
