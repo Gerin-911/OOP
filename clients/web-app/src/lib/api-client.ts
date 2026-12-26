@@ -3,28 +3,45 @@ import {
   createLivingDocsServices,
   type AuthTokenManager,
 } from "@livingdocs/shared";
+import {
+  clearAuthSession,
+  getAccessToken,
+  getRefreshToken,
+  saveAuthTokens,
+} from "./auth-storage";
 import { env } from "./env";
+import { isPublicAuthPath } from "./redirect";
 
-let activeTokenManager: AuthTokenManager | null = null;
+const webTokenManager: AuthTokenManager = {
+  getAccessToken: () => getAccessToken(),
+  getRefreshToken: () => getRefreshToken(),
+  setTokens: (tokens) => {
+    saveAuthTokens(tokens);
+  },
+  clearTokens: () => {
+    clearAuthSession();
+  },
+  onUnauthorized: () => {
+    clearAuthSession();
 
-/**
- * Registers a pluggable token manager for Web authentication (wired in LD-114).
- */
-export function setWebTokenManager(manager: AuthTokenManager | null): void {
-  activeTokenManager = manager;
-}
+    if (typeof window === "undefined") {
+      return;
+    }
 
-const delegatingTokenManager: AuthTokenManager = {
-  getAccessToken: () => activeTokenManager?.getAccessToken() ?? null,
-  getRefreshToken: () => activeTokenManager?.getRefreshToken?.() ?? null,
-  setTokens: (tokens) => activeTokenManager?.setTokens?.(tokens),
-  clearTokens: () => activeTokenManager?.clearTokens?.(),
-  onUnauthorized: (error) => activeTokenManager?.onUnauthorized?.(error),
+    const currentPath = window.location.pathname;
+    if (isPublicAuthPath(currentPath)) {
+      return;
+    }
+
+    const fullPath = `${currentPath}${window.location.search}`;
+    const loginUrl = `/login?next=${encodeURIComponent(fullPath)}`;
+    window.location.replace(loginUrl);
+  },
 };
 
 export const webApiClient = createApiClient({
   baseUrl: env.apiBaseUrl,
-  tokenManager: delegatingTokenManager,
+  tokenManager: webTokenManager,
 });
 
 export const services = createLivingDocsServices(webApiClient);
