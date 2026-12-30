@@ -6,6 +6,7 @@
   "scripts": {
     "gen:api": "openapi-typescript ../uth-311-LivingdocsAPI-1.0.0-unresolved.yaml -o packages/shared/src/types/generated.ts",
     "typecheck": "pnpm --filter @livingdocs/shared typecheck && pnpm --filter web-app typecheck",
+    "test": "pnpm --filter @livingdocs/shared test && pnpm --filter web-app test",
     "dev:web": "pnpm --filter web-app dev",
     "build:web": "pnpm --filter web-app build",
     "lint:web": "pnpm --filter web-app lint"

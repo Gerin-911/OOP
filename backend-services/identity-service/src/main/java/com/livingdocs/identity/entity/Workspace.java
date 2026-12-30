@@ -27,6 +27,18 @@ public class Workspace {
     @Column(name = "owner_id", nullable = false)
     private UUID ownerId;
 
+    @Column(name = "plan_tier", nullable = false, length = 32)
+    private String planTier = "FREE";
+
+    @Column(name = "monthly_token_quota", nullable = false)
+    private long monthlyTokenQuota = 100_000L;
+
+    @Column(name = "tokens_used", nullable = false)
+    private long tokensUsed = 0L;
+
+    @Column(name = "tenant_schema", length = 63)
+    private String tenantSchema;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -39,8 +51,21 @@ public class Workspace {
         if (this.id == null) {
             this.id = UUID.randomUUID();
         }
+        if (this.planTier == null || this.planTier.isBlank()) {
+            this.planTier = "FREE";
+        }
+        if (this.monthlyTokenQuota <= 0) {
+            this.monthlyTokenQuota = 100_000L;
+        }
+        if (this.tenantSchema == null || this.tenantSchema.isBlank()) {
+            this.tenantSchema = buildTenantSchemaName(this.id);
+        }
         this.createdAt = now;
         this.updatedAt = now;
+    }
+
+    public static String buildTenantSchemaName(UUID workspaceId) {
+        return "tenant_" + workspaceId.toString().replace("-", "_");
     }
 
     @PreUpdate
@@ -78,6 +103,38 @@ public class Workspace {
 
     public void setOwnerId(UUID ownerId) {
         this.ownerId = ownerId;
+    }
+
+    public String getPlanTier() {
+        return planTier;
+    }
+
+    public void setPlanTier(String planTier) {
+        this.planTier = planTier;
+    }
+
+    public long getMonthlyTokenQuota() {
+        return monthlyTokenQuota;
+    }
+
+    public void setMonthlyTokenQuota(long monthlyTokenQuota) {
+        this.monthlyTokenQuota = monthlyTokenQuota;
+    }
+
+    public long getTokensUsed() {
+        return tokensUsed;
+    }
+
+    public void setTokensUsed(long tokensUsed) {
+        this.tokensUsed = tokensUsed;
+    }
+
+    public String getTenantSchema() {
+        return tenantSchema;
+    }
+
+    public void setTenantSchema(String tenantSchema) {
+        this.tenantSchema = tenantSchema;
     }
 
     public Instant getCreatedAt() {

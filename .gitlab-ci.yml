@@ -1,29 +1,219 @@
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 stages:
   - lint
   - test
+  - build
 
-include:
-  - local: apps/backend/.gitlab-ci.yml
-    rules:
-      - changes:
-          - apps/backend/**/*
-          - packages/shared/**/*
-  - local: apps/frontend/.gitlab-ci.yml
-    rules:
-      - changes:
-          - apps/frontend/**/*
-          - packages/shared/**/*
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  PNPM_STORE_DIR: "$CI_PROJECT_DIR/.pnpm-store"
+  DOCKER_TLS_CERTDIR: "/certs"
 
-config-check:
-  stage: lint
-  script:
-    - echo "Repository structure check"
+# ==============================================================================
+# Reusable Rule & Cache Templates
+# ==============================================================================
+.be_rules:
   rules:
-    - changes:
-        - infra/**/*
-        - docs/**/*
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - backend-services/**/*
+        - .gitlab-ci.yml
+
+.ai_rules:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - ai-engine/**/*
+        - .gitlab-ci.yml
+
+.fe_rules:
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+      changes:
+        - clients/**/*
+        - .gitlab-ci.yml
+
+.docker_push_develop_template:
+  stage: build
+  image: docker:27
+  services:
+    - docker:27-dind
+  before_script:
+    - docker login -u "$CI_REGISTRY_USER" -p "$CI_REGISTRY_PASSWORD" "$CI_REGISTRY"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "develop"
+
+# ==============================================================================
+# Backend Services (Java 21 / Maven: api-gateway, identity-service)
+# ==============================================================================
+be:lint:
+  stage: lint
+  image: maven:3.9-eclipse-temurin-21-alpine
+  extends: .be_rules
+  cache:
+    key: maven-repo
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B -ntp -f backend-services/api-gateway/pom.xml test-compile
+    - mvn -B -ntp -f backend-services/identity-service/pom.xml test-compile
+
+be:test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21-alpine
+  extends: .be_rules
+  needs:
+    - be:lint
+  cache:
+    key: maven-repo
+    paths:
+      - .m2/repository
+  script:
+    - mvn -B -ntp -f backend-services/api-gateway/pom.xml test
+    - mvn -B -ntp -f backend-services/identity-service/pom.xml test
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - backend-services/api-gateway/target/surefire-reports/TEST-*.xml
+        - backend-services/identity-service/target/surefire-reports/TEST-*.xml
+
+be:docker:
+  extends: .docker_push_develop_template
+  needs:
+    - be:test
+  script:
+    - |
+      for svc in api-gateway identity-service; do
+        IMAGE="$CI_REGISTRY_IMAGE/$svc"
+        docker pull "$IMAGE:develop" || true
+        docker build \
+          --cache-from "$IMAGE:develop" \
+          -t "$IMAGE:$CI_COMMIT_SHORT_SHA" \
+          -t "$IMAGE:develop" \
+          "./backend-services/$svc"
+        docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+        docker push "$IMAGE:develop"
+      done
+
+# ==============================================================================
+# AI Engine (Python 3.12 / Ruff & Pytest)
+# ==============================================================================
+ai:lint:
+  stage: lint
+  image: python:3.12-slim
+  extends: .ai_rules
+  cache:
+    key: ai-pip
+    paths:
+      - .cache/pip
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install ruff
+  script:
+    - cd ai-engine
+    - ruff check .
+
+ai:test:
+  stage: test
+  image: python:3.12-slim
+  extends: .ai_rules
+  needs:
+    - ai:lint
+  cache:
+    key: ai-pip
+    paths:
+      - .cache/pip
+  before_script:
+    - python -m pip install --upgrade pip
+    - pip install -r ai-engine/requirements-dev.txt
+  script:
+    - cd ai-engine
+    - pytest --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: ai-engine/report.xml
+
+ai:docker:
+  extends: .docker_push_develop_template
+  needs:
+    - ai:test
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/ai-engine"
+    - docker pull "$IMAGE:develop" || true
+    - docker build
+        --cache-from "$IMAGE:develop"
+        -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
+        -t "$IMAGE:develop"
+        ./ai-engine
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:develop"
+
+# ==============================================================================
+# Frontend Clients (Node 24 / pnpm monorepo: @livingdocs/shared, web-app)
+# ==============================================================================
+fe:lint:
+  stage: lint
+  image: node:24-alpine
+  extends: .fe_rules
+  cache:
+    key:
+      files:
+        - clients/pnpm-lock.yaml
+    paths:
+      - .pnpm-store
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@10.15.1 --activate
+    - pnpm --dir clients install --frozen-lockfile --store-dir "$PNPM_STORE_DIR"
+  script:
+    - pnpm --dir clients typecheck
+    - pnpm --dir clients lint:web
+
+fe:test:
+  stage: test
+  image: node:24-alpine
+  extends: .fe_rules
+  needs:
+    - fe:lint
+  cache:
+    key:
+      files:
+        - clients/pnpm-lock.yaml
+    paths:
+      - .pnpm-store
+  before_script:
+    - corepack enable
+    - corepack prepare pnpm@10.15.1 --activate
+    - pnpm --dir clients install --frozen-lockfile --store-dir "$PNPM_STORE_DIR"
+  script:
+    - pnpm --dir clients test
+
+fe:docker:
+  extends: .docker_push_develop_template
+  needs:
+    - fe:test
+  script:
+    - IMAGE="$CI_REGISTRY_IMAGE/web-app"
+    - docker pull "$IMAGE:develop" || true
+    - docker build
+        --cache-from "$IMAGE:develop"
+        -f clients/web-app/Dockerfile
+        -t "$IMAGE:$CI_COMMIT_SHORT_SHA"
+        -t "$IMAGE:develop"
+        ./clients
+    - docker push "$IMAGE:$CI_COMMIT_SHORT_SHA"
+    - docker push "$IMAGE:develop"

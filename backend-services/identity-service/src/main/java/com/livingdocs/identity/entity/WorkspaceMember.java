@@ -34,6 +34,9 @@ public class WorkspaceMember {
     @Column(name = "role", nullable = false, length = 50)
     private String role;
 
+    @Column(name = "delegated_to_user_id")
+    private UUID delegatedToUserId;
+
     @Column(name = "joined_at", nullable = false, updatable = false)
     private Instant joinedAt;
 
@@ -77,6 +80,14 @@ public class WorkspaceMember {
 
     public void setRole(String role) {
         this.role = role;
+    }
+
+    public UUID getDelegatedToUserId() {
+        return delegatedToUserId;
+    }
+
+    public void setDelegatedToUserId(UUID delegatedToUserId) {
+        this.delegatedToUserId = delegatedToUserId;
     }
 
     public Instant getJoinedAt() {

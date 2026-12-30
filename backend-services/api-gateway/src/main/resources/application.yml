@@ -4,6 +4,11 @@ server:
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
   cloud:
     gateway:
       server:
@@ -29,28 +34,119 @@ spring:
                   - "*"
                 exposedHeaders:
                   - "Authorization"
+                  - "X-RateLimit-Remaining"
+                  - "X-RateLimit-Burst-Capacity"
+                  - "X-RateLimit-Replenish-Rate"
+                  - "Retry-After"
                 allowCredentials: true
                 maxAge: 3600
+          default-filters:
+            - name: RequestRateLimiter
+              args:
+                # 5 tokens/s * 60s = 300 tokens/min; 3 tokens/req => 100 requests/minute/user
+                redis-rate-limiter.replenishRate: ${RATE_LIMIT_REPLENISH_RATE:5}
+                redis-rate-limiter.burstCapacity: ${RATE_LIMIT_BURST_CAPACITY:300}
+                redis-rate-limiter.requestedTokens: ${RATE_LIMIT_REQUESTED_TOKENS:3}
+                key-resolver: "#{@userKeyResolver}"
           routes:
             - id: identity-service
               uri: http://${IDENTITY_SERVICE_HOST:identity-service}:${IDENTITY_SERVICE_PORT:8081}
               predicates:
                 - Path=/api/v1/auth/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: identityServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
 
             - id: identity-service-users
               uri: http://${IDENTITY_SERVICE_HOST:identity-service}:${IDENTITY_SERVICE_PORT:8081}
               predicates:
                 - Path=/api/v1/users/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: identityServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+
+            - id: identity-service-workspaces
+              uri: http://${IDENTITY_SERVICE_HOST:identity-service}:${IDENTITY_SERVICE_PORT:8081}
+              predicates:
+                - Path=/api/v1/workspaces,/api/v1/workspaces/{wsId},/api/v1/workspaces/{wsId}/members,/api/v1/workspaces/{wsId}/members/**,/api/v1/workspaces/{wsId}/invitations,/api/v1/workspaces/{wsId}/invitations/**,/api/v1/workspaces/invitations/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: identityServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
 
             - id: git-integration-service
               uri: http://${GIT_INTEGRATION_SERVICE_HOST:git-integration-service}:${GIT_INTEGRATION_SERVICE_PORT:8082}
               predicates:
                 - Path=/api/v1/webhooks/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: gitIntegrationServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
 
             - id: workspace-service
               uri: http://${WORKSPACE_SERVICE_HOST:workspace-service}:${WORKSPACE_SERVICE_PORT:8083}
               predicates:
                 - Path=/api/v1/workspaces/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: workspaceServiceCircuitBreaker
+                    fallbackUri: forward:/fallback/service-unavailable
+                    statusCodes:
+                      - 500
+                      - 502
+                      - 503
+                      - 504
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 15s
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+    instances:
+      identityServiceCircuitBreaker:
+        baseConfig: default
+      gitIntegrationServiceCircuitBreaker:
+        baseConfig: default
+      workspaceServiceCircuitBreaker:
+        baseConfig: default
+  timelimiter:
+    configs:
+      default:
+        timeoutDuration: 5s
 
 jwt:
   secret: ${JWT_SECRET:dev-livingdocs-jwt-secret-key-min-32-chars-2026}
@@ -72,3 +168,6 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    circuitbreakers:
+      enabled: true
