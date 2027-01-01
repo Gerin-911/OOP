@@ -78,6 +78,16 @@ class Settings(BaseSettings):
     # Health checks
     healthcheck_timeout_seconds: float = Field(default=2.0, gt=0)
 
+    # Embeddings & RAG (CPU-only ONNX via fastembed; VECTOR(384) per V1__init_tenant_schema.sql)
+    embedding_model: str = "BAAI/bge-small-en-v1.5"
+    embedding_dim: int = Field(default=384, ge=1)
+    embedding_cache_dir: str | None = None
+    chunk_max_chars: int = Field(default=1200, ge=100, le=8000)
+    chunk_overlap_chars: int = Field(default=120, ge=0, le=1000)
+    rag_default_top_k: int = Field(default=5, ge=1, le=50)
+    rag_vector_weight: float = Field(default=0.55, ge=0.0, le=1.0)
+    rag_link_weight: float = Field(default=0.45, ge=0.0, le=1.0)
+
     @field_validator("database_url", mode="before")
     @classmethod
     def _normalize_db_url(cls, value: str) -> str:

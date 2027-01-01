@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-LanguageName = Literal["java", "python"]
+LanguageName = Literal["java", "python", "typescript", "tsx"]
 EntityKind = Literal[
     "class",
     "interface",
@@ -13,6 +13,7 @@ EntityKind = Literal[
     "method",
     "constructor",
     "function",
+    "component",
     "endpoint",
 ]
 
@@ -64,5 +65,6 @@ class ASTParseResponse(BaseModel):
     has_syntax_errors: bool = False
     classes: list[ASTEntity] = Field(default_factory=list)
     methods: list[ASTEntity] = Field(default_factory=list)
+    components: list[ASTEntity] = Field(default_factory=list)
     endpoints: list[ASTEntity] = Field(default_factory=list)
     entities: list[ASTEntity] = Field(default_factory=list)

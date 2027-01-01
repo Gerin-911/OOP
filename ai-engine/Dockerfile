@@ -20,6 +20,8 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONOPTIMIZE=1 \
     MALLOC_ARENA_MAX=2 \
+    EMBEDDING_CACHE_DIR=/app/.cache/fastembed \
+    HF_HOME=/app/.cache/huggingface \
     HOST=0.0.0.0 \
     PORT=8000
 
@@ -30,6 +32,8 @@ WORKDIR /app
 
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=appuser:appgroup app ./app
+RUN mkdir -p /app/.cache/fastembed /app/.cache/huggingface \
+    && chown -R appuser:appgroup /app/.cache
 
 USER appuser
 

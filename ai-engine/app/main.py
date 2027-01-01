@@ -9,6 +9,7 @@ from redis.asyncio import Redis
 
 from app.api.routes.ast import router as ast_router
 from app.api.routes.health import router as health_router
+from app.api.routes.rag import router as rag_router
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging
 from app.db.session import DatabaseManager, set_db_manager
@@ -72,6 +73,7 @@ def create_app(
     app.state.settings = cfg
     app.include_router(health_router)
     app.include_router(ast_router)
+    app.include_router(rag_router)
     return app
 
 

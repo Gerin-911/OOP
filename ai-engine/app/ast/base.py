@@ -52,6 +52,7 @@ class BaseASTParser(ABC):
 
         classes = [e for e in entities if e.kind in {"class", "interface", "enum", "record"}]
         methods = [e for e in entities if e.kind in {"method", "constructor", "function"}]
+        components = [e for e in entities if e.kind == "component"]
         endpoints = [e for e in entities if e.kind == "endpoint"]
         line_count = len(source_code.splitlines()) if source_code else 0
 
@@ -65,6 +66,7 @@ class BaseASTParser(ABC):
             has_syntax_errors=bool(tree.root_node.has_error),
             classes=classes,
             methods=methods,
+            components=components,
             endpoints=endpoints,
             entities=entities,
         )

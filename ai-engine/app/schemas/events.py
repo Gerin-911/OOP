@@ -76,6 +76,32 @@ class DocGenRequest(BaseAIRequest):
     )
 
 
+class IndexingFileInput(BaseModel):
+    """Source file payload carried inside `ai.indexing.requests`."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    file_path: str = Field(validation_alias=AliasChoices("file_path", "filePath"))
+    content: str
+    language: str | None = None
+
+
+class IndexingDocumentInput(BaseModel):
+    """Markdown document payload carried inside `ai.indexing.requests`."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    document_id: str = Field(validation_alias=AliasChoices("document_id", "documentId"))
+    content_markdown: str = Field(
+        validation_alias=AliasChoices("content_markdown", "contentMarkdown", "content")
+    )
+    title: str | None = None
+    source_modality: str = Field(
+        default="TEXT",
+        validation_alias=AliasChoices("source_modality", "sourceModality"),
+    )
+
+
 class RepoIndexingRequest(BaseAIRequest):
     """Payload consumed from `ai.indexing.requests`."""
 
@@ -88,6 +114,8 @@ class RepoIndexingRequest(BaseAIRequest):
         default_factory=list,
         validation_alias=AliasChoices("changed_files", "changedFiles"),
     )
+    files: list[IndexingFileInput] = Field(default_factory=list)
+    documents: list[IndexingDocumentInput] = Field(default_factory=list)
 
 
 class AIAnalysisResult(BaseModel):
