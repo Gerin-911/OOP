@@ -1,4 +1,4 @@
-"""CPU-only tree-sitter AST parsers for Java and Python."""
+"""CPU-only tree-sitter AST parsers for Java, Python, TypeScript, and TSX."""
 
 from app.ast.base import BaseASTParser
 from app.ast.factory import detect_language, get_parser, parse_source
@@ -10,11 +10,14 @@ from app.ast.hashing import (
 )
 from app.ast.java_parser import JavaASTParser
 from app.ast.python_parser import PythonASTParser
+from app.ast.typescript_parser import TSXASTParser, TypeScriptASTParser
 
 __all__ = [
     "BaseASTParser",
     "JavaASTParser",
     "PythonASTParser",
+    "TSXASTParser",
+    "TypeScriptASTParser",
     "compute_body_hash",
     "compute_signature_hash",
     "detect_language",

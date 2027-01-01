@@ -2,9 +2,11 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from uuid import UUID
 
 from app.core.config import Settings, get_settings
 from app.db.tenant import tenant_context
+from app.rag.indexing_service import IndexingService
 from app.schemas.events import (
     AIAnalysisResult,
     DocGenRequest,
@@ -23,8 +25,14 @@ class AIEventProcessor:
     drift/docgen pipelines (TV5).
     """
 
-    def __init__(self, settings: Settings | None = None) -> None:
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        indexing_service: IndexingService | None = None,
+    ) -> None:
         self.settings = settings or get_settings()
+        self.indexing_service = indexing_service or IndexingService(self.settings)
 
     async def process_message(self, topic: str, payload: dict[str, Any]) -> AIAnalysisResult:
         """Route a decoded Kafka JSON payload to its topic-specific handler."""
@@ -106,14 +114,53 @@ class AIEventProcessor:
         topic: str,
         event: RepoIndexingRequest,
     ) -> AIAnalysisResult:
-        """Process a repository indexing request from `ai.indexing.requests`."""
+        """Process a repository/doc indexing request from `ai.indexing.requests`.
+
+        When `files` or `documents` payloads are provided, parses AST entities into
+        `code_entities`, chunks Markdown by heading, generates 384-dim CPU embeddings,
+        and stores vectors in `doc_embeddings` under the tenant schema.
+        """
         with tenant_context(event.tenant_schema):
             logger.info(
-                "Received indexing request: topic=%s job_id=%s tenant_schema=%s files=%d",
+                "Received indexing request: topic=%s job_id=%s tenant_schema=%s "
+                "changed_files=%d files=%d docs=%d",
                 topic,
                 event.job_id,
                 event.tenant_schema,
                 len(event.changed_files),
+                len(event.files),
+                len(event.documents),
+            )
+
+            if not event.files and not event.documents:
+                return AIAnalysisResult(
+                    job_id=event.job_id,
+                    source_topic=topic,
+                    task_type="indexing",
+                    tenant_schema=event.tenant_schema,
+                    workspace_id=event.workspace_id,
+                    repo_id=event.repo_id,
+                    status="ACCEPTED",
+                    result={
+                        "message": "Indexing request received and scoped to tenant schema",
+                        "tenant_schema": event.tenant_schema,
+                        "changed_files_count": len(event.changed_files),
+                    },
+                )
+
+            repo_uuid: UUID | None = None
+            if event.repo_id:
+                try:
+                    repo_uuid = UUID(event.repo_id)
+                except ValueError:
+                    repo_uuid = None
+
+            summary = await self.indexing_service.index_batch(
+                tenant_schema=event.tenant_schema,
+                repository_id=repo_uuid,
+                commit_sha=event.commit_sha,
+                files=[f.model_dump() for f in event.files],
+                documents=[d.model_dump() for d in event.documents],
             )
             return AIAnalysisResult(
                 job_id=event.job_id,
@@ -122,10 +169,6 @@ class AIEventProcessor:
                 tenant_schema=event.tenant_schema,
                 workspace_id=event.workspace_id,
                 repo_id=event.repo_id,
-                status="ACCEPTED",
-                result={
-                    "message": "Indexing request received and scoped to tenant schema",
-                    "tenant_schema": event.tenant_schema,
-                    "changed_files_count": len(event.changed_files),
-                },
+                status="COMPLETED",
+                result=summary.to_dict(),
             )
