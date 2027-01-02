@@ -1,6 +1,12 @@
-"""Database engine, session factory, and multi-tenant schema switching."""
+"""Database engine, session factory, ORM models, and multi-tenant schema switching."""
 
 from app.db.base import Base
+from app.db.models import (
+    EMBEDDING_DIMENSION,
+    CodeEntityRecord,
+    DocCodeLinkRecord,
+    DocEmbeddingRecord,
+)
 from app.db.session import (
     DatabaseManager,
     build_search_path_sql,
@@ -21,7 +27,11 @@ from app.db.tenant import (
 
 __all__ = [
     "Base",
+    "CodeEntityRecord",
     "DatabaseManager",
+    "DocCodeLinkRecord",
+    "DocEmbeddingRecord",
+    "EMBEDDING_DIMENSION",
     "TENANT_SCHEMA_PATTERN",
     "build_search_path_sql",
     "create_db_engine",
