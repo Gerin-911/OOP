@@ -5,6 +5,7 @@ from pathlib import Path
 
 from app.ast.base import BaseASTParser
 from app.ast.java_parser import JavaASTParser
+from app.ast.javascript_parser import JavaScriptASTParser
 from app.ast.python_parser import PythonASTParser
 from app.ast.typescript_parser import TSXASTParser, TypeScriptASTParser
 from app.schemas.ast import ASTParseResponse, LanguageName
@@ -16,6 +17,10 @@ _EXTENSION_TO_LANGUAGE: dict[str, LanguageName] = {
     ".mts": "typescript",
     ".cts": "typescript",
     ".tsx": "tsx",
+    ".js": "javascript",
+    ".jsx": "javascript",
+    ".mjs": "javascript",
+    ".cjs": "javascript",
 }
 
 _LANGUAGE_ALIASES: dict[str, LanguageName] = {
@@ -25,6 +30,11 @@ _LANGUAGE_ALIASES: dict[str, LanguageName] = {
     "typescript": "typescript",
     "ts": "typescript",
     "tsx": "tsx",
+    "javascript": "javascript",
+    "js": "javascript",
+    "jsx": "javascript",
+    "mjs": "javascript",
+    "cjs": "javascript",
 }
 
 
@@ -40,7 +50,7 @@ def detect_language(
             return _LANGUAGE_ALIASES[normalized]
         raise ValueError(
             f"Unsupported language {language!r}. "
-            "Supported languages: java, python, typescript, tsx."
+            "Supported languages: java, python, typescript, tsx, javascript."
         )
 
     if file_path:
@@ -49,16 +59,16 @@ def detect_language(
             return _EXTENSION_TO_LANGUAGE[suffix]
         raise ValueError(
             f"Cannot detect supported language from file_path {file_path!r}. "
-            "Expected .java, .py, .ts, or .tsx extension."
+            "Expected .java, .py, .ts, .tsx, .js, or .jsx extension."
         )
 
     raise ValueError(
-        "Either 'language' ('java' | 'python' | 'typescript' | 'tsx') "
+        "Either 'language' ('java' | 'python' | 'typescript' | 'tsx' | 'javascript') "
         "or 'file_path' must be provided."
     )
 
 
-@lru_cache(maxsize=4)
+@lru_cache(maxsize=5)
 def get_parser(language: LanguageName) -> BaseASTParser:
     """Return a cached CPU-only AST parser instance for the given language."""
     if language == "java":
@@ -69,9 +79,11 @@ def get_parser(language: LanguageName) -> BaseASTParser:
         return TypeScriptASTParser()
     if language == "tsx":
         return TSXASTParser()
+    if language == "javascript":
+        return JavaScriptASTParser()
     raise ValueError(
         f"Unsupported language {language!r}. "
-        "Supported languages: java, python, typescript, tsx."
+        "Supported languages: java, python, typescript, tsx, javascript."
     )
 
 

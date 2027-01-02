@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
-LanguageName = Literal["java", "python", "typescript", "tsx"]
+LanguageName = Literal["java", "python", "typescript", "tsx", "javascript"]
 EntityKind = Literal[
     "class",
     "interface",

@@ -8,6 +8,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     Boolean,
     DateTime,
+    Index,
     Integer,
     Numeric,
     String,
@@ -26,6 +27,7 @@ class CodeEntityRecord(Base):
     """ORM mapping for tenant-scoped `code_entities` (V1__init_tenant_schema.sql)."""
 
     __tablename__ = "code_entities"
+    __table_args__ = (Index("idx_code_entities_repo_path", "repository_id", "file_path"),)
 
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
@@ -58,6 +60,14 @@ class DocEmbeddingRecord(Base):
     """ORM mapping for tenant-scoped `doc_embeddings` (VECTOR(384) + HNSW cosine index)."""
 
     __tablename__ = "doc_embeddings"
+    __table_args__ = (
+        Index(
+            "idx_doc_embeddings_hnsw",
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),

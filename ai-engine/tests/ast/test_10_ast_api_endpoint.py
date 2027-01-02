@@ -67,7 +67,7 @@ async def test_post_internal_ast_parse_rejects_unknown_language() -> None:
         )
         bad_ext = await client.post(
             "/internal/ast/parse",
-            json={"file_path": "index.js", "source_code": "function a() {}"},
+            json={"file_path": "main.rb", "source_code": "def a; end"},
         )
 
     assert missing_lang.status_code == 422
